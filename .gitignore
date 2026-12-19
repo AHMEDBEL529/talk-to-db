@@ -1,10 +1,20 @@
 *.swp
 package-lock.json
-__pycache__
-.pytest_cache
-.venv
-*.egg-info
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Environment & secrets
+.env
 
 # CDK asset staging directory
-.cdk.staging
-cdk.out
+.cdk.staging/
+cdk.out/
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/

@@ -1,62 +1,88 @@
-![Pipeline Schema](images/pipeline-schema.png)
-
 # Talk-to-DB: Querying Databases Using Natural Language
 
-This project allows you to interact with a database using natural language queries, which are converted into SQL using LangChain and Azure OpenAI. The project leverages a Python environment to set up a connection with an RDS MySQL database and execute queries generated from user input.
+Interact with a MySQL database on **AWS RDS** using natural language queries translated into SQL via **LangChain** and **Azure OpenAI**, with cloud infrastructure provisioned by **AWS CDK (Python)**.
 
-## Project Setup
+![Pipeline Schema](images/pipeline-schema.png)
 
-This repository is structured as a standard Python project. It uses a virtual environment (`.venv`) for managing dependencies.
+## Project Structure
 
-### The Database Setup
+```text
+.
+├── app.py                              # AWS CDK entrypoint
+├── talk_to_db/
+│   └── talk_to_db_stack.py             # CDK stack: VPC, Security Group, and RDS MySQL 8 instance
+├── ask_db.py                           # Interactive CLI: introspects schema -> NL-to-SQL -> Pandas table
+├── tests/unit/
+│   └── test_talk_to_db_stack.py        # CDK unit tests
+├── images/
+│   └── pipeline-schema.png             # Pipeline architecture diagram
+├── .env.example                        # Example environment variables
+├── requirements.txt                    # Runtime & CDK dependencies
+└── requirements-dev.txt                # Test dependencies
+```
 
-To set up the virtual environment:
+## Prerequisites
 
-1. Clone the repository and navigate to the project directory.
-2. Create a virtual environment:
+- Python 3.9+
+- [AWS CDK CLI](https://docs.aws.amazon.com/cdk/v2/guide/cli.html) (`npm install -g aws-cdk`) & configured AWS credentials
+- MySQL CLI client (`mysql`) for loading the sample dataset
+- An **Azure OpenAI** resource with a chat model deployment (e.g., `gpt-4o-mini`)
 
-   ```bash
-   $ python3 -m venv .venv
-3. Activate the virtual environment:
+## Quick Start
 
-   ```bash
-   $ source .venv/bin/activate
-4. Install the required dependencies:
+### 1. Clone and Set Up Virtual Environment
 
-    ```bash
-    $ pip install -r requirements.txt
-5. Deploy the necessary resources using AWS CDK:
+```bash
+git clone https://github.com/AHMEDBEL529/talk-to-db.git
+cd talk-to-db
 
-    ```bash
-    $ cdk bootstrap
-    $ cdk deploy
-6. After deployment is complete, use the endpoint to set the environment variable:
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-    ```bash
-    $ export DB_HOST="talktodbstack-example.us-east-1.rds.amazonaws.com"
-7. To load the data into the database, follow the instructions in the following link: [Employee Database Installation](https://dev.mysql.com/doc/employee/en/employees-installation.html)
-8. After extracting the data use the following command to load it to the DB:
+### 2. Configure Environment Variables
 
-    ```bash
-    $ mysql -h $DB_HOST -P 3306 -u admin -p -t < employees.sql
-  
-### The model deployment
+```bash
+cp .env.example .env
+# Edit .env with your DB_PASSWORD and Azure OpenAI credentials, then export:
+set -a && source .env && set +a
+```
 
-1. For this project, I utilized the Azure OpenAI service with a deployed model named gpt-4o-mini. To set up your environment, export the required API key and endpoint in your terminal:
+### 3. Deploy AWS RDS with CDK
 
-    ```bash
-    $ export AZURE_OPENAI_API_KEY="<your-azure-openai-api-key>"
-    $ export AZURE_OPENAI_ENDPOINT="<your-azure-openai-endpoint>"
+```bash
+cdk bootstrap
+cdk deploy
+```
 
-Ensure you replace <your-azure-openai-api-key> and <your-azure-openai-endpoint> with your actual Azure OpenAI credentials
+Copy the `DBInstanceEndpoint` output into your `.env` as `DB_HOST` and re-export it.
 
-### Query the Database
-1. To start querying the database using natural language, execute the following command:
+### 4. Load the Sample `employees` Database
 
-    ```bash
-    $ python ask_db.py
+Download the official [MySQL Employee Sample Database](https://dev.mysql.com/doc/employee/en/employees-installation.html) and load it into RDS:
 
-You will then be prompted to enter your query in natural language. The system will process it and convert it into an SQL query, execute the query then retrieve data from the database for you.
+```bash
+mysql -h "$DB_HOST" -P 3306 -u "$DB_USER" -p -t < employees.sql
+```
 
-Enjoy!!
+### 5. Query the Database in Natural Language
 
+```bash
+python ask_db.py
+```
+
+Enter a question in plain English to generate the SQL query, execute it against MySQL, and view the results as a formatted DataFrame.
+
+## Clean Up
+
+Destroy the AWS CDK stack when finished to avoid ongoing RDS charges:
+
+```bash
+cdk destroy
+```
+
+## Security Notes
+
+- For demo simplicity, the CDK stack creates a publicly accessible RDS instance with port `3306` open to `0.0.0.0/0` and executes LLM-generated SQL directly.
+- For production use, place RDS in private subnets (or restrict the security group CIDR), manage credentials via AWS Secrets Manager, and use a read-only database user.
